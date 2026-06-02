@@ -24,6 +24,7 @@ Key capabilities:
 
 - **android-testing.md** — Android-specific workflows, ADB tips, emulator setup, and common issues
 - **ios-testing.md** — iOS-specific workflows, simulator handling, and gesture navigation
+- **complex-app-testing.md** — Patterns for testing production apps: polling, retries, state reset, scroll discovery, login flows
 - **report-generation.md** — How to generate and customize the .docx test report
 
 ## Onboarding
@@ -103,16 +104,19 @@ Before running tests, verify devices are available:
 ### Before Each Test
 1. Ensure app is in a known state (relaunch if needed)
 2. Dismiss any system dialogs or overlays
+3. Verify app is in foreground (not SpringBoard) by checking element tree
 
 ### During Each Test
-1. **Act** — Perform the user action
-2. **Wait** — Allow UI to update (check elements)
-3. **Assert** — Verify expected state exists in element tree
-4. **Screenshot** — Always capture current state
+1. **Find** — Locate elements by accessibility identifier, NOT raw coordinates
+2. **Act** — Perform the user action using the element's reported coordinates
+3. **Poll** — Wait for UI to update by polling `list_elements_on_screen` (max 5 retries, 2s apart)
+4. **Assert** — Verify expected state exists in element tree
+5. **Screenshot** — Capture current state
 
 ### After Each Test
 1. Record result (pass/fail) with details
 2. Save screenshot with naming convention
+3. Reset app state if needed (terminate + relaunch)
 
 ### Screenshot Naming Convention
 ```
@@ -181,6 +185,15 @@ See the **report-generation** steering file for full details.
 - Keep test flows short and focused — one feature per test
 - Always capture failure screenshots immediately
 - Generate reports even for passing runs — they serve as documentation
+
+## Known Limitations
+
+1. **Text input on SwiftUI** — `mobile_type_keys` doesn't reliably trigger SwiftUI `@State` bindings. Workaround: long press (500ms) to focus, then type. See ios-testing steering.
+2. **Single simulator per MCP instance** — Only one mobile-mcp server should connect to a given simulator at a time. Multiple instances cause WebDriverAgent conflicts.
+3. **No native "wait for element"** — The power uses a poll-and-retry pattern (check element tree, sleep 2, check again). See complex-app-testing steering.
+4. **Coordinate-based tapping** — Taps use pixel coordinates from `list_elements_on_screen`. Always re-query coordinates before tapping (don't cache them).
+5. **No database/API mocking** — Tests interact with the app as-is. For apps that need backend state, install the app with test data or use a staging environment.
+6. **WebDriverAgent cold start** — First connection to a simulator takes 30-60 seconds. Subsequent operations are fast. Boot simulator and wait before testing.
 
 ## Configuration
 
